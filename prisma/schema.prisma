@@ -1,0 +1,83 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model EmailAccount {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  password        String
+  name            String?
+  imapServer      String
+  imapPort        Int
+  smtpServer      String
+  smtpPort        Int
+  useSSL          Boolean  @default(true)
+  isActive        Boolean  @default(true)
+  lastSyncAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  emails          Email[]
+  folders         EmailFolder[]
+  sentEmails      Email[]   @relation("SentEmails")
+}
+
+model EmailFolder {
+  id        String   @id @default(cuid())
+  name      String
+  accountId String
+  account   EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  emails    Email[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([accountId, name])
+}
+
+model Email {
+  id          String   @id @default(cuid())
+  messageId   String?  @unique
+  subject     String?
+  from        String
+  to          String
+  cc          String?
+  bcc         String?
+  body        String
+  bodyHtml    String?
+  isRead      Boolean  @default(false)
+  isStarred   Boolean  @default(false)
+  isDraft     Boolean  @default(false)
+  isSent      Boolean  @default(false)
+  folderId    String?
+  folder      EmailFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  accountId   String
+  account     EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderId    String?
+  sender      EmailAccount? @relation("SentEmails", fields: [senderId], references: [id], onDelete: SetNull)
+  attachments EmailAttachment[]
+  receivedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model EmailAttachment {
+  id        String   @id @default(cuid())
+  filename  String
+  size      Int
+  mimeType  String
+  content   String   // Base64 encoded content
+  emailId   String
+  email     Email    @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
